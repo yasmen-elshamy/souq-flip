@@ -636,17 +636,19 @@ function limb(c, ax,ay, bx,by, wa, wb, fill, stroke, lw, halo){
 
 function legB2(c, s, hipX, hipY, sw, tone, front, amp){
   const A = amp || 1;
-  // sw: -1 forward/planted .. +1 trailing
+  // sw: +1 = leg reaching forward, -1 = leg trailing behind (she runs toward +x)
   const L1 = 0.200*s, L2 = 0.230*s;
-  const a1 = sw * 0.70 * A;                              // stride angle
-  const kneeBend = 0.10 + Math.max(0, sw) * 1.15 / A;    // recovery leg tucks up
-  const a2 = a1 + kneeBend;
+  const a1 = sw * 0.62 * A;                              // thigh angle, + is forward
+  // A knee only ever folds backward: the shin sits BEHIND the thigh, and it folds
+  // hard when the leg is trailing (the recovery leg tucks up behind her).
+  const flex = 0.14 + Math.max(0, -sw) * 1.85 / A + 0.30 * (1 - Math.abs(sw));
+  const a2 = a1 - flex;
   const kneeX = hipX + Math.sin(a1)*L1, kneeY = hipY + Math.cos(a1)*L1;
   const ankX  = kneeX + Math.sin(a2)*L2, ankY  = kneeY + Math.cos(a2)*L2;
   const halo = front;                                    // the near leg gets a light separating edge
   limb(c, hipX, hipY, kneeX, kneeY, 0.120*s, 0.086*s, tone, DARK, 0.026*s, halo);
   limb(c, kneeX, kneeY, ankX, ankY, 0.082*s, 0.062*s, tone, DARK, 0.026*s, halo);
-  const fa = Math.max(0, sw) * 0.85;                                          // toe points when trailing
+  const fa = a2 * 0.5;                                                        // the foot follows the shin
   c.save(); c.translate(ankX, ankY); c.rotate(fa); c.scale(0.86, 0.86);
   if (halo){ c.strokeStyle = PAPER; c.lineWidth = 0.030*s; rr(c, -0.058*s, -0.034*s, 0.172*s, 0.078*s, 0.020*s); c.stroke(); }
   // sole slab
@@ -670,12 +672,15 @@ function drawBBody(c, s, phase, side){
   const sw = Math.sin(phase), sw2 = Math.sin(phase + Math.PI);
   const hipY = -0.46*s, shY = -0.660*s, headY = -0.860*s, headR = 0.185*s;
   // snap the planted foot to the ground so the weight reads
-  const a1p = sw * 0.70, a2p = a1p + (0.10 + Math.max(0, sw) * 1.15);
+  // the planted foot is whichever leg is reaching forward: use |sw| so the snap
+  // follows the leading leg, never the trailing one
+  const swp = Math.abs(sw);
+  const a1p = swp * 0.62, a2p = a1p - (0.14 + 0.30 * (1 - swp));
   const reach = 0.200*s * Math.cos(a1p) + 0.230*s * Math.cos(a2p);
   const footBottom = hipY + reach + 0.030*s;
   c.translate(0, -footBottom);
-  c.rotate(-0.075 * dir);                                        // lean into the run, both ways up
-  c.translate(0, -Math.abs(Math.cos(phase)) * 0.014*s * dir);    // flight lift between contacts
+  c.rotate(0.075 * dir);                                         // lean into the run; the mirror flips it for us
+  c.translate(0, -Math.abs(Math.cos(phase)) * 0.014*s);          // lift away from the surface, both ways up
   // trailing leg first, then torso, then the planted leg in front
   legB2(c, s, -0.035*s, hipY, sw2, '#0A3A3A', false, 1.35);
   // back arm
