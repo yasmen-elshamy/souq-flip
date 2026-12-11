@@ -100,13 +100,17 @@ const Audio_ = {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.9;
-    this.master.connect(this.ctx.destination);
+    this.master.gain.value = this.muted ? 0 : 2.6;
+    this.limiter = this.ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -10; this.limiter.knee.value = 3;
+    this.limiter.ratio.value = 12; this.limiter.attack.value = 0.002; this.limiter.release.value = 0.15;
+    this.master.connect(this.limiter);
+    this.limiter.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = 0.0;
     this.musicGain.connect(this.master);
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = 0.5;
+    this.sfxGain.gain.value = 0.9;
     this.sfxGain.connect(this.master);
   },
 
@@ -117,7 +121,7 @@ const Audio_ = {
 
   setMuted(m) {
     this.muted = m;
-    if (this.master) this.master.gain.value = m ? 0 : 0.9;
+    if (this.master) this.master.gain.value = m ? 0 : 2.6;
   },
 
   pluck(freq, when, dur, gain, type) {
@@ -164,7 +168,7 @@ const Audio_ = {
     this.init();
     if (!this.ctx || this.started) return;
     this.started = true;
-    this.musicGain.gain.setTargetAtTime(0.34, this.ctx.currentTime, 0.6);
+    this.musicGain.gain.setTargetAtTime(0.55, this.ctx.currentTime, 0.6);
     this.nextNote = this.ctx.currentTime + 0.1;
     this.step = 0;
     const spb = 60 / 104 / 2; // eighth notes at 104 bpm
@@ -247,8 +251,8 @@ const Audio_ = {
     } else if (kind === "step") {
       const o = c.createOscillator(), g = c.createGain();
       o.type = "square"; o.frequency.value = 160 + Math.random() * 40;
-      g.gain.setValueAtTime(0.05, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      g.gain.setValueAtTime(0.17, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
       o.connect(g); g.connect(this.sfxGain); o.start(t); o.stop(t + 0.06);
     }
   }
