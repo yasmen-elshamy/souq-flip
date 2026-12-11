@@ -1000,7 +1000,9 @@ function render() {
       drawSide = player.sideFrom;
       rot = Math.PI * k * (player.sideFrom > 0 ? 1 : -1);
     }
-    drawKid(ctx, player.x, player.y, s, player.runPhase, drawSide, rot, player.squash);
+    const idle = G.state === "ready";
+    const idleBob = idle ? Math.sin(G.t * 2.1) * 0.012 * s : 0;
+    drawKid(ctx, player.x, player.y + idleBob, s, idle ? 0.18 : player.runPhase, drawSide, rot, player.squash);
   }
 
   // floating combo text
