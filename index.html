@@ -434,7 +434,7 @@ function update(dt) {
     }
     player.smashT = Math.max(0, player.smashT - dt);
     player.runPhase += dt * (6.2 + G.speed / 110);
-    player.squash = Math.max(0, player.squash - dt * 4);
+    player.squash = Math.max(0, player.squash - dt * 6.5);
 
     // lantern regen so the run can never dead-end
     G.regen += dt;
@@ -755,7 +755,7 @@ function drawKid(c, x, y, s, phase, side, rot, squash) {
     c.translate(0, -pivotY);
   }
   c.scale(1, side);
-  if (squash > 0) c.scale(1 + squash * 0.09, 1 - squash * 0.09);
+  if (squash > 0) c.scale(1 + squash * 0.22, 1 - squash * 0.22);
   drawBBody(c, s, phase, side);
   c.restore();
 }
