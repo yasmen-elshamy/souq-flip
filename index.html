@@ -429,7 +429,7 @@ function update(dt) {
       if (k >= 1) { player.flipping = false; player.y = player.toY; player.squash = 1; Audio_.sfx("step"); }
     }
     player.smashT = Math.max(0, player.smashT - dt);
-    player.runPhase += dt * (8 + G.speed / 90);
+    player.runPhase += dt * (6.2 + G.speed / 110);
     player.squash = Math.max(0, player.squash - dt * 4);
 
     // lantern regen so the run can never dead-end
@@ -622,45 +622,63 @@ function drawSpikes(c, x, baseY, w, side) {
 
 function poly(c, pts, fill, stroke, lw){ c.beginPath(); c.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++) c.lineTo(pts[i][0],pts[i][1]); c.closePath(); if(fill){c.fillStyle=fill;c.fill();} if(stroke){c.strokeStyle=stroke;c.lineWidth=lw||2;c.stroke();} }
 // tapered limb: quad from (ax,ay)->(bx,by) with widths wa,wb, rounded caps
-function limb(c, ax,ay, bx,by, wa, wb, fill, stroke, lw){
+function limb(c, ax,ay, bx,by, wa, wb, fill, stroke, lw, halo){
   const w = Math.max(wa, wb);
   c.lineCap = 'round';
+  if (halo){ c.strokeStyle = PAPER; c.lineWidth = w + (lw||2) * 2.6; c.beginPath(); c.moveTo(ax,ay); c.lineTo(bx,by); c.stroke(); }
   if (stroke){ c.strokeStyle = stroke; c.lineWidth = w + (lw||2); c.beginPath(); c.moveTo(ax,ay); c.lineTo(bx,by); c.stroke(); }
   c.strokeStyle = fill; c.lineWidth = Math.max(1, w - (lw||2)*0.35); c.beginPath(); c.moveTo(ax,ay); c.lineTo(bx,by); c.stroke();
 }
 
-function legB2(c, s, hipX, hipY, sw, tone, front){
+function legB2(c, s, hipX, hipY, sw, tone, front, amp){
+  const A = amp || 1;
   // sw: -1 forward/planted .. +1 trailing
-  const L1 = 0.145*s, L2 = 0.175*s;
-  const a1 = sw * 0.55;                                  // thigh swing from vertical
-  const kneeBend = 0.12 + Math.max(0, sw) * 0.92;        // knee folds as the leg trails
+  const L1 = 0.200*s, L2 = 0.230*s;
+  const a1 = sw * 0.70 * A;                              // stride angle
+  const kneeBend = 0.10 + Math.max(0, sw) * 1.15 / A;    // recovery leg tucks up
   const a2 = a1 + kneeBend;
   const kneeX = hipX + Math.sin(a1)*L1, kneeY = hipY + Math.cos(a1)*L1;
   const ankX  = kneeX + Math.sin(a2)*L2, ankY  = kneeY + Math.cos(a2)*L2;
-  limb(c, hipX, hipY, kneeX, kneeY, 0.125*s, 0.088*s, tone, DARK, 0.026*s);   // thigh
-  limb(c, kneeX, kneeY, ankX, ankY, 0.085*s, 0.062*s, tone, DARK, 0.026*s);   // calf
-  const fa = Math.max(0, sw) * 0.75;                                          // toe points when trailing
-  c.save(); c.translate(ankX, ankY); c.rotate(fa);
-  c.fillStyle = DARK; rr(c, -0.050*s, -0.018*s, 0.150*s, 0.052*s, 0.022*s); c.fill();
-  c.fillStyle = CREAM; c.fillRect(-0.050*s, -0.020*s, 0.150*s, 0.015*s);       // sole stripe
-  c.strokeStyle = DARK; c.lineWidth = 0.016*s;
-  c.beginPath(); c.moveTo(0.070*s, -0.020*s); c.lineTo(0.070*s, 0.030*s); c.stroke();
+  const halo = front;                                    // the near leg gets a light separating edge
+  limb(c, hipX, hipY, kneeX, kneeY, 0.120*s, 0.086*s, tone, DARK, 0.026*s, halo);
+  limb(c, kneeX, kneeY, ankX, ankY, 0.082*s, 0.062*s, tone, DARK, 0.026*s, halo);
+  const fa = Math.max(0, sw) * 0.85;                                          // toe points when trailing
+  c.save(); c.translate(ankX, ankY); c.rotate(fa); c.scale(0.86, 0.86);
+  if (halo){ c.strokeStyle = PAPER; c.lineWidth = 0.030*s; rr(c, -0.058*s, -0.034*s, 0.172*s, 0.078*s, 0.020*s); c.stroke(); }
+  // sole slab
+  c.fillStyle = DARK; rr(c, -0.058*s, 0.008*s, 0.170*s, 0.036*s, 0.014*s); c.fill();
+  // upper
+  c.fillStyle = front ? CREAM : '#D8C39B';
+  rr(c, -0.052*s, -0.034*s, 0.148*s, 0.048*s, 0.016*s); c.fill();
+  c.strokeStyle = DARK; c.lineWidth = 0.014*s; c.stroke();
+  // toe box
+  c.fillStyle = DARK; rr(c, 0.062*s, -0.028*s, 0.040*s, 0.040*s, 0.014*s); c.fill();
+  // strap
+  c.fillStyle = GOLD; c.fillRect(-0.004*s, -0.034*s, 0.028*s, 0.048*s);
+  c.strokeStyle = DARK; c.lineWidth = 0.010*s; c.strokeRect(-0.004*s, -0.034*s, 0.028*s, 0.048*s);
+  // heel block
+  c.fillStyle = DARK; rr(c, -0.062*s, 0.000*s, 0.030*s, 0.028*s, 0.010*s); c.fill();
   c.restore();
   return ankY;
 }
-function drawBBody(c, s, phase){
+function drawBBody(c, s, phase, side){
+  const dir = side || 1;
   const sw = Math.sin(phase), sw2 = Math.sin(phase + Math.PI);
-  const hipY = -0.36*s, shY = -0.575*s, headY = -0.775*s, headR = 0.200*s;
+  const hipY = -0.46*s, shY = -0.660*s, headY = -0.860*s, headR = 0.185*s;
   // snap the planted foot to the ground so the weight reads
-  const a1p = sw * 0.55, a2p = a1p + (0.12 + Math.max(0, sw) * 0.92);
-  const reach = 0.145*s * Math.cos(a1p) + 0.175*s * Math.cos(a2p);
+  const a1p = sw * 0.70, a2p = a1p + (0.10 + Math.max(0, sw) * 1.15);
+  const reach = 0.200*s * Math.cos(a1p) + 0.230*s * Math.cos(a2p);
   const footBottom = hipY + reach + 0.030*s;
   c.translate(0, -footBottom);
+  c.rotate(-0.075 * dir);                                        // lean into the run, both ways up
+  c.translate(0, -Math.abs(Math.cos(phase)) * 0.014*s * dir);    // flight lift between contacts
   // trailing leg first, then torso, then the planted leg in front
-  legB2(c, s, -0.035*s, hipY, sw2, '#0E4747', false);
+  legB2(c, s, -0.035*s, hipY, sw2, '#0A3A3A', false, 1.35);
   // back arm
-  limb(c, -0.095*s, shY+0.03*s, -0.20*s, shY+0.175*s, 0.085*s, 0.068*s, '#D8533F', DARK, 0.022*s);
-  c.fillStyle = CREAM; c.beginPath(); c.arc(-0.20*s, shY+0.195*s, 0.043*s, 0, 6.3); c.fill();
+  const bSw = Math.sin(phase) * 0.085*s;
+  limb(c, -0.095*s, shY+0.03*s, -0.215*s, shY+0.135*s+bSw*0.45, 0.080*s, 0.062*s, '#B4442F', DARK, 0.022*s);
+  limb(c, -0.215*s, shY+0.135*s+bSw*0.45, -0.245*s-bSw*0.55, shY+0.060*s+bSw, 0.060*s, 0.050*s, '#B4442F', DARK, 0.022*s);
+  c.fillStyle = CREAM; c.beginPath(); c.arc(-0.245*s-bSw*0.55, shY+0.060*s+bSw, 0.040*s, 0, 6.3); c.fill();
   c.strokeStyle = DARK; c.lineWidth = 0.018*s; c.stroke();
   // dress: shorter hem so the knees are visible, scalloped
   const hemY = hipY + 0.055*s;
@@ -673,11 +691,14 @@ function drawBBody(c, s, phase){
   c.fillStyle = CREAM; c.beginPath(); c.moveTo(-0.07*s,shY); c.lineTo(0,shY+0.055*s); c.lineTo(0.07*s,shY); c.closePath(); c.fill();
   c.strokeStyle = DARK; c.lineWidth = 0.016*s; c.stroke();
   // planted leg
-  legB2(c, s, 0.035*s, hipY, sw, '#125858', true);
+  legB2(c, s, 0.035*s, hipY, sw, '#17706E', true);
   // front arm
-  const aSw = Math.sin(phase + Math.PI) * 0.045*s;
-  limb(c, 0.095*s, shY+0.03*s, 0.205*s, shY+0.165*s+aSw, 0.085*s, 0.068*s, CORAL, DARK, 0.022*s);
-  c.fillStyle = CREAM; c.beginPath(); c.arc(0.205*s, shY+0.185*s+aSw, 0.043*s, 0, 6.3); c.fill();
+  const aSw = Math.sin(phase + Math.PI) * 0.105*s;
+  const elbX = 0.185*s, elbY = shY + 0.135*s + aSw*0.45;
+  const hndX = 0.245*s + aSw*0.60, hndY = shY + 0.060*s + aSw;
+  limb(c, 0.095*s, shY+0.03*s, elbX, elbY, 0.080*s, 0.062*s, CORAL, DARK, 0.022*s);
+  limb(c, elbX, elbY, hndX, hndY, 0.060*s, 0.050*s, '#D8533F', DARK, 0.022*s);
+  c.fillStyle = CREAM; c.beginPath(); c.arc(hndX, hndY, 0.043*s, 0, 6.3); c.fill();
   c.strokeStyle = DARK; c.lineWidth = 0.018*s; c.stroke();
   // head
   c.beginPath(); c.arc(0, headY, headR, 0, 6.3);
@@ -726,7 +747,7 @@ function drawKid(c, x, y, s, phase, side, rot, squash) {
   }
   c.scale(1, side);
   if (squash > 0) c.scale(1 + squash * 0.09, 1 - squash * 0.09);
-  drawBBody(c, s, phase);
+  drawBBody(c, s, phase, side);
   c.restore();
 }
 
@@ -948,7 +969,7 @@ function render() {
 
   // player
   if (!player.dead) {
-    const s = VH * 0.20;
+    const s = VH * 0.27;
     // smash window: gold shock ring so the flip reads as an attack
     if (player.smashT > 0) {
       const k = player.smashT / 0.42;
