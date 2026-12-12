@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Souq Flip</title>
+<link rel="icon" href="data:,">
 <style>
   html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#F7F0E1; }
   body {
@@ -259,12 +260,13 @@ const Audio_ = {
 };
 /* ------------------------------------------------------------------ sdk */
 const SDK = {
-  ready: false, data: null,
+  ready: false, data: null, pendingStart: false,
   async init() {
     try {
       if (!window.CrazyGames || !window.CrazyGames.SDK) return;
       await window.CrazyGames.SDK.init();
       this.ready = true;
+      if (this.pendingStart) { this.pendingStart = false; this.gameplayStart(); }
       try { this.data = await window.CrazyGames.SDK.data.getItem("best"); } catch (e) {}
       try {
         const g = window.CrazyGames.SDK.game;
@@ -273,7 +275,7 @@ const SDK = {
       } catch (e) {}
     } catch (e) { /* standalone */ }
   },
-  gameplayStart() { if (this.ready) { try { window.CrazyGames.SDK.game.gameplayStart(); } catch (e) {} } },
+  gameplayStart() { if (this.ready) { try { window.CrazyGames.SDK.game.gameplayStart(); } catch (e) {} } else { this.pendingStart = true; } },
   gameplayStop()  { if (this.ready) { try { window.CrazyGames.SDK.game.gameplayStop(); } catch (e) {} } },
   happytime()     { if (this.ready) { try { window.CrazyGames.SDK.game.happytime(); } catch (e) {} } },
   save(v)         { if (this.ready) { try { window.CrazyGames.SDK.data.setItem("best", String(v)); } catch (e) {} } }
@@ -1056,7 +1058,7 @@ function resize() {
 function frame(now) {
   const dt = Math.min(0.05, (now - G.last) / 1000 || 0.016);
   G.last = now;
-  update(dt);
+  if (!paused) update(dt);
   render();
   requestAnimationFrame(frame);
 }
@@ -1072,10 +1074,16 @@ window.addEventListener("keydown", e => {
   if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); onTap(); }
 });
 window.addEventListener("resize", resize);
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { SDK.gameplayStop(); }
+let paused = false;
+function setPaused(p) {
+  if (paused === p) return;
+  paused = p;
+  if (p) { SDK.gameplayStop(); }
   else if (G.state === "run") { SDK.gameplayStart(); }
-});
+}
+document.addEventListener("visibilitychange", () => setPaused(!!document.hidden));
+window.addEventListener("blur", () => setPaused(true));
+window.addEventListener("focus", () => setPaused(false));
 
 try { G.best = parseFloat(localStorage.getItem("souqflip.best") || "0") || 0; } catch (e) {}
 resize();
